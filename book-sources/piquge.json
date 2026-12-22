@@ -1,0 +1,16 @@
+{
+  "bookSourceUrl": "https://m.piquge.com",
+  "bookSourceName": "笔趣阁·piquge",
+  "bookSourceGroup": "三站定制",
+  "bookSourceType": 0,
+  "bookUrlPattern": "https?://(m\\.)?piquge\\.com/\\d+/\\d+/?",
+  "enabled": true,
+  "enabledExplore": false,
+  "enabledReview": false,
+  "enabledCookieJar": true,
+  "header": "{\"User-Agent\":\"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36\"}",
+  "bookSourceComment": "m.piquge.com：目录按 100 章分页，nextTocUrl 直接读取 select 的全部 option；正文按 1_N.html 分页，下一页规则会在遇到下一章时停止。",
+  "ruleBookInfo": "{\"name\":\"meta[property=\\\"og:novel:book_name\\\"]@content\",\"author\":\"meta[property=\\\"og:novel:author\\\"]@content\",\"intro\":\"meta[property=\\\"og:description\\\"]@content\",\"kind\":\"meta[property=\\\"og:novel:category\\\"]@content\",\"lastChapter\":\"meta[property=\\\"og:novel:latest_chapter_name\\\"]@content\",\"updateTime\":\"meta[property=\\\"og:novel:update_time\\\"]@content\",\"coverUrl\":\"meta[property=\\\"og:image\\\"]@content\",\"tocUrl\":\"a:contains(章节目录)@href\"}",
+  "ruleToc": "{\"chapterList\":\"#chapterlist ul.chapter-list li a\",\"chapterName\":\"@text\",\"chapterUrl\":\"@href\",\"nextTocUrl\":\"select#indexselect option@value\"}",
+  "ruleContent": "{\"content\":\"#chaptercontent@html\",\"title\":\"#chaptername@text\",\"nextContentUrl\":\"@js: var m = String(src).match(/id=\\\"next_url\\\"[^>]*onclick=\\\"location\\\\.href='([^']+)'/); var u = m ? m[1] : ''; if (!u) ''; else if (nextChapterUrl && (u === nextChapterUrl || String(nextChapterUrl).slice(-u.length) === u)) ''; else u;\"}"
+}

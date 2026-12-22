@@ -1,0 +1,17 @@
+{
+  "bookSourceUrl": "https://www.biquge.mom",
+  "bookSourceName": "笔趣阁·biquge.mom",
+  "bookSourceGroup": "三站定制",
+  "bookSourceType": 0,
+  "bookUrlPattern": "https?://(www\\.)?biquge\\.mom/(novel\\?id=\\d+|book/\\d+/?)([?#].*)?",
+  "enabled": true,
+  "enabledExplore": false,
+  "enabledReview": false,
+  "enabledCookieJar": true,
+  "header": "{\"User-Agent\":\"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36\"}",
+  "jsLib": "function abToken(o) {\n  var m = '394c2c3202da6270a3dc22cf70418a51';\n  var c = java.createSymmetricCrypto('AES/CBC/PKCS5Padding', m.substring(16), m.substring(0, 16));\n  return encodeURIComponent(c.encryptBase64(JSON.stringify(o)));\n}\nfunction abId(s) {\n  var m = String(s).match(/[?&](?:id|novelId|source_id)=(\\d+)/) || String(s).match(/\\/book\\/(\\d+)/);\n  return m ? parseInt(m[1]) : 0;\n}\nfunction abRows(o) {\n  return Array.isArray(o) ? o : ((o && (o.items || o.docs || o.rows || o.novels)) || []);\n}",
+  "bookSourceComment": "www.biquge.mom：详情来自同源静态 JSON 分片；目录与正文来自 apibi 接口。apibi token 由书源 JS 使用 AES-CBC 现场生成。需支持 java.createSymmetricCrypto。",
+  "ruleBookInfo": "{\"init\":\"@js: var id = abId(baseUrl); var meta = JSON.parse(java.ajax('https://www.biquge.mom/data/novel-detail-meta.json')); var b = Math.floor((id - 1) / Number(meta.bucketSize)); var rows = abRows(JSON.parse(java.ajax('https://www.biquge.mom/data/novel-details-' + b + '.json'))); var n = rows.filter(function(x) { return Number(x.id) === id; })[0]; n ? JSON.stringify(n) : '{}';\",\"name\":\"$.title\",\"author\":\"$.author\",\"intro\":\"$.description\",\"kind\":\"$.primary_category\",\"coverUrl\":\"$.cover_url\",\"tocUrl\":\"@js: var id = abId(baseUrl); 'https://apibi.cc/api/booklist?token=' + abToken({ id: id }) + '&source_id=' + id;\"}",
+  "ruleToc": "{\"chapterList\":\"@js: var id = abId(baseUrl); var d = JSON.parse(src); var list = (d && d.list) || []; list.map(function(n, i) { return JSON.stringify({ name: n, url: 'https://apibi.cc/api/chapter?token=' + abToken({ id: id, chapterid: i + 1 }) }); });\",\"chapterName\":\"$.name\",\"chapterUrl\":\"$.url\"}",
+  "ruleContent": "{\"content\":\"$.txt\",\"title\":\"$.chaptername\"}"
+}

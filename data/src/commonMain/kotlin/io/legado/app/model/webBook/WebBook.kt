@@ -177,6 +177,36 @@ object WebBook {
                 body = book.infoHtml,
                 canReName = canReName
             )
+        } else if (AutoSourceDetector.isAutoSource(bookSource)) {
+            val body = AutoSourceDetector.fetchHtmlForAutoSource(book.bookUrl)
+            if (!body.isNullOrEmpty()) {
+                BookInfo.analyzeBookInfo(
+                    bookSource = bookSource,
+                    book = book,
+                    baseUrl = book.bookUrl,
+                    redirectUrl = book.bookUrl,
+                    body = body,
+                    canReName = canReName
+                )
+            } else {
+                val analyzeUrl = AnalyzeUrlFactories.create(
+                    rawUrl = book.bookUrl,
+                    baseUrl = bookSource.bookSourceUrl,
+                    source = bookSource,
+                    ruleData = book,
+                    coroutineContext = currentCoroutineContext()
+                )
+                val res = checkLogin(analyzeUrl, bookSource)
+                checkRedirect(bookSource, res)
+                BookInfo.analyzeBookInfo(
+                    bookSource = bookSource,
+                    book = book,
+                    baseUrl = book.bookUrl,
+                    redirectUrl = res.url,
+                    body = res.body,
+                    canReName = canReName
+                )
+            }
         } else {
             val analyzeUrl = AnalyzeUrlFactories.create(
                 rawUrl = book.bookUrl,
@@ -249,8 +279,14 @@ object WebBook {
         // 且 source 为 null 时是 `source!!` 抛 NPE 被顺带吞掉。这里把两种失败分开:
         // 真没书源仍报原文案, 抓取失败上报真实原因, 否则用户看到的提示与实际问题无关。
         if (source == null) {
-            AppLog.put("添加网址未匹配到书源 $bookUrl (baseUrl=$baseUrl)")
-            throw NoStackTraceException("未找到匹配书源")
+            // 自动反推兜底: 没有书源认领时, 现场抓详情页+目录页生成一个临时书源,
+            // 让「粘网址」对任意站点可用 (用户明确需求: 粘网址出书源)。
+            // 失败时把探测异常抛出 (提示更具体), 并保留原日志便于排查。
+            AppLog.put("添加网址未匹配到书源 $bookUrl (baseUrl=$baseUrl), 尝试自动识别")
+            val detected = AutoSourceDetector.detect(bookUrl)
+            AppDbProviders.get().bookSourceDao.insert(detected.bookSource)
+            IntentDataProviders.get().setSource(detected.bookSource)
+            return detected.book
         }
         IntentDataProviders.get().setSource(source)
         val book = Book(
@@ -259,6 +295,28 @@ object WebBook {
             origin = source.bookSourceUrl,
             originName = source.bookSourceName
         )
+        // 旧版自动书源的 ContentRule 没有 nextContentUrl, 覆盖安装后老规则仍只抓首屏。
+        // 命中这类源时现场重探一次, 只补分页规则, 保留用户可能改过的其他字段。
+        if (AutoSourceDetector.isAutoSource(source) && source.contentRule.nextContentUrl.isNullOrBlank()) {
+            runCatching {
+                val fresh = AutoSourceDetector.detect(bookUrl)
+                val oldContent = source.contentRule
+                source.contentRule = oldContent.copy(
+                    nextContentUrl = fresh.bookSource.contentRule.nextContentUrl
+                        ?: oldContent.nextContentUrl
+                )
+                AppDbProviders.get().bookSourceDao.update(source)
+                IntentDataProviders.get().setSource(source)
+                // 探测可能经隐藏 WebView 取到 HTML (Cloudflare/JS 渲染); 把缓存带给后续
+                // 详情/目录解析, 避免 OkHttp 再被挑战页挡住导致「Chapters is empty」。
+                book.infoHtml = fresh.book.infoHtml
+                book.tocHtml = fresh.book.tocHtml
+                book.tocUrl = fresh.book.tocUrl
+                AppLog.put("升级自动书源分页规则 ${source.bookSourceName}")
+            }.onFailure {
+                AppLog.put("升级自动书源分页规则失败", it)
+            }
+        }
         try {
             return getBookInfoAwait(source, book)
         } catch (e: CancellationException) {
@@ -296,7 +354,10 @@ object WebBook {
                     )
                 )
                 return@runCatching BookChapterList.updateBook(book, chapterList)
-            } else if (book.bookUrl == book.tocUrl && !book.tocHtml.isNullOrEmpty()) {
+            } else if (!book.tocHtml.isNullOrEmpty()) {
+                // tocHtml 是当前 tocUrl 的缓存，不要求目录地址等于书籍详情地址。
+                // 独立目录页（如 /html/1039993/）也必须复用，否则会再次请求并拿到
+                // Cloudflare 挑战页，最终误报 Chapters is empty。
                 BookChapterList.analyzeChapterList(
                     bookSource = bookSource,
                     book = book,
@@ -304,22 +365,37 @@ object WebBook {
                     body = book.tocHtml
                 )
             } else {
-                val analyzeUrl = AnalyzeUrlFactories.create(
-                    rawUrl = book.tocUrl,
-                    baseUrl = book.bookUrl,
-                    source = bookSource,
-                    ruleData = book,
-                    coroutineContext = currentCoroutineContext()
-                )
-                val res = checkLogin(analyzeUrl, bookSource)
-                checkRedirect(bookSource, res)
-                BookChapterList.analyzeChapterList(
-                    bookSource = bookSource,
-                    book = book,
-                    baseUrl = book.tocUrl,
-                    redirectUrl = res.url,
-                    body = res.body
-                )
+                val autoBody = if (AutoSourceDetector.isAutoSource(bookSource)) {
+                    AutoSourceDetector.fetchHtmlForAutoSource(book.tocUrl)
+                } else {
+                    null
+                }
+                if (!autoBody.isNullOrEmpty()) {
+                    BookChapterList.analyzeChapterList(
+                        bookSource = bookSource,
+                        book = book,
+                        baseUrl = book.tocUrl,
+                        redirectUrl = book.tocUrl,
+                        body = autoBody
+                    )
+                } else {
+                    val analyzeUrl = AnalyzeUrlFactories.create(
+                        rawUrl = book.tocUrl,
+                        baseUrl = book.bookUrl,
+                        source = bookSource,
+                        ruleData = book,
+                        coroutineContext = currentCoroutineContext()
+                    )
+                    val res = checkLogin(analyzeUrl, bookSource)
+                    checkRedirect(bookSource, res)
+                    BookChapterList.analyzeChapterList(
+                        bookSource = bookSource,
+                        book = book,
+                        baseUrl = book.tocUrl,
+                        redirectUrl = res.url,
+                        body = res.body
+                    )
+                }
             }
         }.onFailure {
             currentCoroutineContext().ensureActive()
