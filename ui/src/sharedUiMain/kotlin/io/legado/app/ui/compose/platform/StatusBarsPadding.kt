@@ -33,6 +33,10 @@ import kotlinx.coroutines.flow.filter
 @Composable
 expect fun rememberVisibleStatusBarHeightPx(): Int
 
+/** 屏幕顶部挖孔/刘海安全区高度 px；Android 取 displayCutout，其余端无此项时为 0。 */
+@Composable
+expect fun rememberDisplayCutoutHeightPx(): Int
+
 /** 导航栏应有高度 px (同 [rememberVisibleStatusBarHeightPx] 语义) */
 @Composable
 expect fun rememberVisibleNavigationBarHeightPx(): Int
@@ -58,7 +62,11 @@ fun Modifier.systemBarFixedPadding(
     val statusBarEnabled = LocalStatusBarPaddingEnabled.current
     val statusHeightPx = rememberVisibleStatusBarHeightPx()
     val navigationHeightPx = rememberVisibleNavigationBarHeightPx()
-    val top = if (avoidStatusBar && statusBarEnabled) statusHeightPx else 0
+    val cutoutHeightPx = rememberDisplayCutoutHeightPx()
+    // 沉浸式可以隐藏状态栏，但不能把挖孔/刘海盖住；cutout 始终计入顶部安全区。
+    val top = if (statusBarEnabled) {
+        maxOf(if (avoidStatusBar) statusHeightPx else 0, cutoutHeightPx)
+    } else 0
     val bottom = if (avoidNavigationBar) navigationHeightPx else 0
     if (top <= 0 && bottom <= 0) return this
     val density = LocalDensity.current
@@ -82,7 +90,7 @@ fun Modifier.platformNavigationBarPadding(): Modifier =
 @Composable
 fun platformStatusBarHeight(): Dp {
     if (!LocalStatusBarPaddingEnabled.current) return 0.dp
-    val heightPx = rememberVisibleStatusBarHeightPx()
+    val heightPx = maxOf(rememberVisibleStatusBarHeightPx(), rememberDisplayCutoutHeightPx())
     if (heightPx <= 0) return 0.dp
     val density = LocalDensity.current
     return with(density) { heightPx.toDp() }
@@ -139,7 +147,8 @@ fun Modifier.readerSystemBarPadding(): Modifier {
 fun readerSystemBarInsetsPx(): Pair<Int, Int> {
     val (hideStatus, hideNav) = readerBarConfig()
     val statusHeightPx = rememberVisibleStatusBarHeightPx()
+    val cutoutHeightPx = rememberDisplayCutoutHeightPx()
     val navigationHeightPx = rememberVisibleNavigationBarHeightPx()
-    return (if (hideStatus) 0 else statusHeightPx) to
+    return maxOf(if (hideStatus) 0 else statusHeightPx, cutoutHeightPx) to
         (if (hideNav) 0 else navigationHeightPx)
 }

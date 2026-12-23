@@ -49,6 +49,7 @@ import io.legado.app.ui.book.read.page.overlay.HighlightOverlay
 import io.legado.app.ui.book.read.page.overlay.TTSHighlightOverlay
 import io.legado.app.ui.compose.platform.LocalEventBusProvider
 import io.legado.app.ui.compose.platform.readerSystemBarPadding
+import io.legado.app.ui.compose.platform.rememberVisibleNavigationBarHeightPx
 import io.legado.app.ui.compose.platform.rememberColor
 import io.legado.app.utils.formatTimeOfDay
 import io.legado.app.utils.systemCurrentTimeMillis
@@ -149,6 +150,10 @@ fun PageViewComposable(
     val footerVisible = readTipConfig.footerMode != 1
     // 分割线颜色：对照 app 端 PageView.upStyle 的 tipDividerColor 解析
     // (-1 主题 divider 色 / 0 正文色 / 其他 自定义色)
+    val navBarHeightPx = rememberVisibleNavigationBarHeightPx()
+    val batteryBottomPadding = with(LocalDensity.current) {
+        (if (readBookConfig.hideNavigationBar) 0 else navBarHeightPx).toDp() + 8.dp
+    }
     val tipDividerColor = when (readTipConfig.tipDividerColor) {
         -1 -> rememberColor("divider")
         0 -> style.textColor
@@ -262,6 +267,17 @@ fun PageViewComposable(
                         .onSizeChanged { onFooterMeasured?.invoke(it.height) },
                 )
             }
+        }
+        if (batteryLevel >= 0) {
+            BatteryIndicator(
+                batteryLevel = batteryLevel,
+                color = style.tipColor,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 8.dp, bottom = batteryBottomPadding)
+                    .background(style.bgColor.copy(alpha = 0.82f))
+                    .padding(2.dp),
+            )
         }
     }
 }
@@ -658,11 +674,11 @@ private fun BatteryIndicator(
     val polarGap = 1.dp
     Box(modifier = modifier) {
         Text(
-            text = "$safeLevel",
+            text = "$safeLevel%",
             color = color,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             // 显式行高 ≤ tip 行盒（12sp × 1.6），与 TipSlot 同口径不溢出预留行盒
-            lineHeight = (11 * 1.6f).sp,
+            lineHeight = (10 * 1.6f).sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -782,6 +798,10 @@ fun ScrollPageView(
     val headerVisible = headerTipVisible(readTipConfig.headerMode, readBookConfig.hideStatusBar)
     val footerVisible = readTipConfig.footerMode != 1
     // 分割线颜色：对照 app 端 PageView.upStyle 的 tipDividerColor 解析
+    val navBarHeightPx = rememberVisibleNavigationBarHeightPx()
+    val batteryBottomPadding = with(LocalDensity.current) {
+        (if (readBookConfig.hideNavigationBar) 0 else navBarHeightPx).toDp() + 8.dp
+    }
     val tipDividerColor = when (readTipConfig.tipDividerColor) {
         -1 -> rememberColor("divider")
         0 -> style.textColor
@@ -940,6 +960,17 @@ fun ScrollPageView(
                         .onSizeChanged { onFooterMeasured?.invoke(it.height) },
                 )
             }
+        }
+        if (batteryLevel >= 0) {
+            BatteryIndicator(
+                batteryLevel = batteryLevel,
+                color = style.tipColor,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 8.dp, bottom = batteryBottomPadding)
+                    .background(style.bgColor.copy(alpha = 0.82f))
+                    .padding(2.dp),
+            )
         }
     }
 }

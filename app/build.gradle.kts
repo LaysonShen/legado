@@ -61,12 +61,15 @@ abstract class CopyRenamedApks : DefaultTask() {
 val name = "legado"
 
 // CI 传 -PappVersion 注入统一版本号 (release.yml/test.yml), 本地构建按当前时间生成
-val version = providers.gradleProperty("appVersion").orNull ?: "3.${releaseTime()}"
+val version = providers.gradleProperty("androidAppVersion").orNull
+    ?: providers.gradleProperty("appVersion").orNull
+    ?: "3.${releaseTime()}"
 
 // 共存构建 (CI 传 -PcoexistBuild=true): 包名后缀与 APK 文件名后缀同源,
 // 与原包名版本可同时安装, 且 releaseA 字样是应用内更新挑选共存安装包的依据 (AppReleaseInfo.isCoexist)
 val coexistBuild = providers.gradleProperty("coexistBuild").orNull == "true"
-val gitCommits = providers.exec {
+val appVersionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull()
+val gitCommits = if (appVersionCode != null) 0 else providers.exec {
     commandLine("git", "rev-list", "HEAD", "--count")
 }.standardOutput.asText.get().trim().toInt()
 
@@ -98,7 +101,7 @@ android {
     }
     defaultConfig {
         applicationId = "shutiao.reader"
-        versionCode = 10000 + gitCommits
+        versionCode = appVersionCode ?: (10000 + gitCommits)
         versionName = version
         minSdk = 24
         targetSdk = 37

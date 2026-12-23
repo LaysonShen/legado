@@ -8,3 +8,6 @@ actual fun rememberVisibleStatusBarHeightPx(): Int = 0
 
 @Composable
 actual fun rememberVisibleNavigationBarHeightPx(): Int = 0
+
+@Composable
+actual fun rememberDisplayCutoutHeightPx(): Int = 0

@@ -18,3 +18,6 @@ actual fun rememberVisibleNavigationBarHeightPx(): Int {
     val density = LocalDensity.current
     return WindowInsets.navigationBars.getBottom(density)
 }
+
+@Composable
+actual fun rememberDisplayCutoutHeightPx(): Int = 0

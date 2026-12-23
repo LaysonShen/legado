@@ -350,6 +350,7 @@ private class AndroidReadAloudControls(
 
     override fun setSpeechRate(rate: Int) {
         AppConfig.ttsSpeechRate = rate.coerceIn(0, 45)
+        AppConfig.ttsFlowSys = false
         upTtsSpeechRate()
     }
 

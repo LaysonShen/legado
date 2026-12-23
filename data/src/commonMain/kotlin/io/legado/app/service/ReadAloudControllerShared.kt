@@ -1,11 +1,13 @@
 package io.legado.app.service
 
 import io.legado.app.constant.AppLog
+import io.legado.app.constant.PreferKey
 import io.legado.app.constant.AppPattern
 import io.legado.app.data.AppDbProviders
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.help.casUpdate
 import io.legado.app.help.config.AppConfigProviders
+import io.legado.app.help.config.PreferenceProviders
 import io.legado.app.help.coroutine.mainDispatcher
 import io.legado.app.help.tts.HttpTtsPlayer
 import io.legado.app.help.tts.HttpTtsPlayerListener
@@ -14,6 +16,8 @@ import io.legado.app.help.tts.SystemTtsEngine
 import io.legado.app.help.tts.TtsEngineProvider
 import io.legado.app.help.tts.TtsProgressListener
 import io.legado.app.help.tts.TtsProgressListenerToken
+import io.legado.app.help.tts.configuredTtsSpeechRate
+import io.legado.app.help.tts.ttsSpeechRateScale
 import io.legado.app.help.tts.resolveHttpTtsChannel
 import io.legado.app.model.ActiveReadAloudHostPorts
 import io.legado.app.model.ActiveReadBookRegistry
@@ -30,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.concurrent.Volatile
+import kotlin.math.roundToInt
 
 /**
  * 跨平台朗读控制器 (commonMain): 段级协调 (队列推进 + 选路 TTS + 状态广播) 与章节联动
@@ -245,7 +250,7 @@ class ReadAloudControllerShared(
      * - UI 滑杆拖动时调 [setSpeechRate] 实时更新, 下一段 speak 生效
      * - start/resume 时同步到引擎, 详见 [start] / [resume]
      */
-    private val _speechRate = MutableStateFlow(1.0f)
+    private val _speechRate = MutableStateFlow(ttsSpeechRateScale(configuredTtsSpeechRate()))
     val speechRate: StateFlow<Float> = _speechRate.asStateFlow()
     // endregion
 
@@ -644,6 +649,12 @@ class ReadAloudControllerShared(
      */
     fun setSpeechRate(rate: Float) {
         val clamped = rate.coerceIn(0.5f, 5.0f)
+        PreferenceProviders.get().putInt(
+            PreferKey.ttsSpeechRate,
+            ((clamped * 10f).roundToInt() - 5).coerceIn(0, 45),
+        )
+        // 用户手动调过语速后不再跟随系统语速，否则下次会按默认语速覆盖本次设置。
+        PreferenceProviders.get().putBoolean(PreferKey.ttsFollowSys, false)
         _speechRate.value = clamped
         // 同步到当前引擎实例 (朗读中下一段 speak 即生效, 无需等 start/resume)
         systemRoute.value?.engine?.speechRate = clamped

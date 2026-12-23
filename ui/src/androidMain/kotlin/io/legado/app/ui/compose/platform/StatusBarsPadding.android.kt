@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 // 期间也能取到真实高度, 消除"冷启动直达沉浸式页 → 缓存为 0"与"沉浸式内旋转 → 缓存陈旧"
 // 两个问题; 仅在配置变化 (横竖屏/多窗口等) 时经组合重采, 不订阅 insets 流 (非逐帧)。
 private var cachedVisibleStatusBarHeightPx = 0
+private var cachedDisplayCutoutHeightPx = 0
 private var cachedVisibleNavigationBarHeightPx = 0
 
 /**
@@ -29,6 +30,26 @@ actual fun rememberVisibleStatusBarHeightPx(): Int {
             h
         } else {
             cachedVisibleStatusBarHeightPx
+        }
+    }
+}
+
+/**
+ * 顶部挖孔/刘海安全区 px。与状态栏分开采样：沉浸式隐藏状态栏时挖孔仍然存在，
+ * 阅读页必须继续避让。
+ */
+@Composable
+actual fun rememberDisplayCutoutHeightPx(): Int {
+    val view = LocalView.current
+    val config = LocalConfiguration.current
+    return remember(config) {
+        val h = ViewCompat.getRootWindowInsets(view)
+            ?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout())?.top ?: 0
+        if (h > 0) {
+            cachedDisplayCutoutHeightPx = h
+            h
+        } else {
+            cachedDisplayCutoutHeightPx
         }
     }
 }
