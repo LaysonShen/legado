@@ -30,4 +30,19 @@ class AutoSourceNextPageTest {
         val urls = doc.getStringList("a:contains(下一页)@href").orEmpty()
         assertEquals(listOf("/book/1_2.html"), urls)
     }
+
+    @Test
+    fun `bqquge relative next page resolves against current chapter url`() {
+        val bqHtml = """
+            <html><body>
+            <div class="con">正文第一页</div>
+            <div class="prenext"><span><a href="/1689/1282434-2">下一页</a></span></div>
+            </body></html>
+        """.trimIndent()
+        val chapterUrl = "https://www.bqquge.org/1689/1282434"
+        val doc = AnalyzeRuleCore().setContent(bqHtml, chapterUrl)
+        doc.setRedirectUrl(chapterUrl)
+        val urls = doc.getStringList(".prenext a:contains(下一页)@href", isUrl = true).orEmpty()
+        assertEquals(listOf("https://www.bqquge.org/1689/1282434-2"), urls)
+    }
 }

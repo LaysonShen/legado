@@ -215,6 +215,9 @@ object BookContent {
     ): Pair<String, List<String>> {
         val analyzeRule = AnalyzeRuleFactories.create(book, bookSource)
         analyzeRule.setContent(body, baseUrl)
+        // 正文与“下一页”规则里的相对链接必须基于当前页地址解析；缺少 redirectUrl 时
+        // getStringList(isUrl = true) 会原样返回 /1689/xxx 这类路径，后续请求报无 scheme。
+        analyzeRule.setRedirectUrl(baseUrl)
         analyzeRule.coroutineContext = currentCoroutineContext()
         analyzeRule.nextChapterUrl = nextChapterUrl
         val nextUrlList = arrayListOf<String>()
